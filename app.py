@@ -65,12 +65,50 @@ st.markdown("""
 
 
 # LOAD COMPRESSED INDIA DATASET
+from pathlib import Path
+
 @st.cache_data
 def load_data():
-    data = pd.read_csv(
-        "cleaned_aqi_small.csv.gz",
-        compression="gzip"
-    )
+    BASE_DIR = Path(__file__).resolve().parent
+    FILE_PATH = BASE_DIR / "cleaned_aqi_small.csv.gz"
+
+    if not FILE_PATH.exists():
+        raise FileNotFoundError(
+            f"Dataset not found at: {FILE_PATH}"
+        )
+
+    data = pd.read_csv(FILE_PATH, compression="gzip")
+
+    data.columns = data.columns.str.strip()
+
+    rename_map = {
+        "city": "City",
+        "date": "Date",
+        "aqi": "AQI",
+        "state": "State"
+    }
+
+    data = data.rename(columns=rename_map)
+
+    required = ["City", "Date", "AQI"]
+    missing = [c for c in required if c not in data.columns]
+
+    if missing:
+        raise ValueError(f"Missing columns: {missing}")
+
+    data["City"] = data["City"].astype(str).str.strip()
+    data["Date"] = pd.to_datetime(data["Date"], errors="coerce")
+    data["AQI"] = pd.to_numeric(data["AQI"], errors="coerce")
+
+    if "State" not in data.columns:
+        data["State"] = "Unknown"
+    else:
+        data["State"] = data["State"].fillna("Unknown").astype(str)
+
+    data = data.dropna(subset=["City", "Date", "AQI"])
+    data = data[data["AQI"] >= 0]
+
+    return data.sort_values("Date")
 
     data.columns = data.columns.str.strip()
 
